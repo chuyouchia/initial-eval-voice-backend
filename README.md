@@ -14,6 +14,7 @@ FastAPI backend service for storing user information from email with PostgreSQL 
 ## Database Schema
 
 **Table: users**
+
 - `user_email` (VARCHAR, PRIMARY KEY) - User's email address
 - `created_at` (TIMESTAMP) - Auto-generated timestamp
 - `room_id` (VARCHAR) - Room identifier
@@ -21,36 +22,42 @@ FastAPI backend service for storing user information from email with PostgreSQL 
 ## API Endpoints
 
 ### POST /users
+
 Create a new user entry.
 
 **Request Body:**
+
 ```json
 {
-  "user_email": "user@example.com",
-  "room_id": "room123"
+	"user_email": "user@example.com",
+	"room_id": "room123"
 }
 ```
 
 **Success Response (201):**
+
 ```json
 {
-  "user_email": "user@example.com",
-  "created_at": "2025-11-07T10:30:00Z",
-  "room_id": "room123"
+	"user_email": "user@example.com",
+	"created_at": "2025-11-07T10:30:00Z",
+	"room_id": "room123"
 }
 ```
 
 **Error Response (400):**
+
 ```json
 {
-  "detail": "User with email 'user@example.com' already exists. Each email can only be registered once."
+	"detail": "User with email 'user@example.com' already exists. Each email can only be registered once."
 }
 ```
 
 ### GET /
+
 Health check endpoint.
 
 ### GET /health
+
 Health check endpoint.
 
 ## Local Development
@@ -64,11 +71,13 @@ Health check endpoint.
 
 1. Clone the repository
 2. Copy environment variables:
+
    ```bash
    cp .env.example .env
    ```
 
 3. Start the services:
+
    ```bash
    docker-compose up --build
    ```
@@ -81,11 +90,13 @@ Health check endpoint.
 ### Without Docker
 
 1. Install UV package manager:
+
    ```bash
    curl -LsSf https://astral.sh/uv/install.sh | sh
    ```
 
 2. Install dependencies:
+
    ```bash
    uv pip install -r pyproject.toml
    ```
@@ -114,7 +125,7 @@ Health check endpoint.
 
 1. In your Railway project dashboard, click "New"
 2. Select "Database" → "Add PostgreSQL"
-3. Railway will automatically inject the `DATABASE_URL` environment variable
+3. Railway will automatically link the database to the service if you add the `DATABASE_URL` environment variable in the app variables.
 
 ### Step 4: Configure Service
 
@@ -130,6 +141,7 @@ Health check endpoint.
 ## CORS Configuration
 
 The API allows requests from:
+
 - `http://localhost:3000` (local development)
 - `https://voice.evergrovelabs.com` (production frontend)
 
@@ -195,4 +207,3 @@ Visit `http://localhost:8000/docs` for Swagger UI with interactive API testing.
 ## License
 
 MIT
-
