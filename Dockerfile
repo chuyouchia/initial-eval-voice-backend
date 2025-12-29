@@ -29,6 +29,10 @@ COPY database.py .
 COPY models.py .
 COPY schemas.py .
 
+# Copy Alembic configuration and migrations
+COPY alembic.ini .
+COPY alembic ./alembic
+
 # Expose port
 EXPOSE 8000
 

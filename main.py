@@ -1,20 +1,21 @@
 """FastAPI application for voice email backend."""
 import os
-from fastapi import FastAPI, Depends, HTTPException, status, Security
+from fastapi import FastAPI, Depends, HTTPException, status, Security, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import APIKeyHeader
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from dotenv import load_dotenv
 
-from database import engine, get_db, Base
+from database import get_db
 from models import User
 from schemas import UserCreate, UserResponse
 
 load_dotenv()
 
-# Create database tables
-Base.metadata.create_all(bind=engine)
+# NOTE: Database tables are now managed by Alembic migrations
+# Run `alembic upgrade head` to create/update tables
+# Previously: Base.metadata.create_all(bind=engine)  # Disabled in favor of Alembic
 
 # API Key Security
 API_KEY = os.getenv("API_KEY")
@@ -63,51 +64,77 @@ async def root():
 @app.post(
     "/users",
     response_model=UserResponse,
-    status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(verify_api_key)]
 )
-async def create_user(user: UserCreate, db: Session = Depends(get_db)):
+async def create_or_update_user(
+    user: UserCreate,
+    response: Response,
+    db: Session = Depends(get_db)
+):
     """
-    Create a new user with email and room_id.
-    
+    Create a new user or update an existing user (upsert based on room_id).
+
     Requires X-API-Key header for authentication.
-    
+
     Args:
-        user: User data containing email and room_id
+        user: User data containing room_id and at least one of: user_name, phone_number, or user_email
         db: Database session
-    
+
     Returns:
-        Created user with timestamp
-        
+        Created or updated user with timestamps
+
     Raises:
-        HTTPException: 400 if email already exists
+        HTTPException: 400 if validation fails
         HTTPException: 403 if API key is invalid
+        HTTPException: 500 if database error occurs
     """
     try:
-        # Create new user instance
-        db_user = User(
-            user_email=user.user_email,
-            room_id=user.room_id
-        )
-        
-        # Add to database
-        db.add(db_user)
-        db.commit()
-        db.refresh(db_user)
-        
-        return db_user
-    
-    except IntegrityError:
+        # Check if user already exists
+        db_user = db.query(User).filter(User.room_id == user.room_id).first()
+
+        if db_user:
+            # Update existing user - only update fields that are provided
+            if user.user_name is not None:
+                db_user.user_name = user.user_name
+            if user.phone_number is not None:
+                db_user.phone_number = user.phone_number
+            if user.user_email is not None:
+                db_user.user_email = user.user_email
+
+            db.commit()
+            db.refresh(db_user)
+
+            # Return 200 OK for updates
+            response.status_code = status.HTTP_200_OK
+            return db_user
+        else:
+            # Create new user
+            db_user = User(
+                room_id=user.room_id,
+                user_name=user.user_name,
+                phone_number=user.phone_number,
+                user_email=user.user_email
+            )
+
+            db.add(db_user)
+            db.commit()
+            db.refresh(db_user)
+
+            # Return 201 Created for new resources
+            response.status_code = status.HTTP_201_CREATED
+            return db_user
+
+    except IntegrityError as e:
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"User with email '{user.user_email}' already exists. Each email can only be registered once."
+            detail=f"Database integrity error: {str(e)}"
         )
     except Exception as e:
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"An error occurred while creating the user: {str(e)}"
+            detail=f"An error occurred while creating/updating the user: {str(e)}"
         )
 
 
